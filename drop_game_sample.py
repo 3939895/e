@@ -1,77 +1,62 @@
 import pyxel
 
-pyxel.init(250, 200, title="apples")
+# 画面サイズ
+W = 160
+H = 120
 
-apples = [
-    {"x": 30, "y": 10, "speed": 1, "score": 10, "alive": True},
-    {"x": 80, "y": 20, "speed": 1.5, "score": 10, "alive": True}
-]
+# プレイヤー（パドル）の位置と大きさ
+pad_x = 70
+pad_y = 110
+pad_w = 20
+pad_h = 4
 
-player = {"x": 10, "y": pyxel.height - 25, "w": 15, "h": 20, "speed": 2}
-
-score = 0
-
-# 当たり判定を調べる関数
-def is_hit(player, apple):
-    if(player["x"] < apple["x"] + 10 and
-           player["x"] + player["w"] > apple["x"] and
-           player["y"] < apple["y"] + 10 and
-           player["y"] + player["h"] > apple["y"]):
-        return True
-    else:
-        return False
+# ボールの位置と速さ
+ball_x = 80
+ball_y = 60
+vx = 1
+vy = 1
 
 def update():
-    global apples, score
+    global pad_x, ball_x, ball_y, vx, vy
 
-    # プレイヤーの移動
-    # 右移動
-    if pyxel.btn(pyxel.KEY_RIGHT):
-        player["x"] += player["speed"]
-    
-    # 左移動
+    # --- パドルの操作 ---
     if pyxel.btn(pyxel.KEY_LEFT):
-        player["x"] -= player["speed"]
+        pad_x -= 2
+    if pyxel.btn(pyxel.KEY_RIGHT):
+        pad_x += 2
 
-    # リンゴの落下
-    for apple in apples:
-        apple["y"] += apple["speed"]
+    # --- ボールの移動 ---
+    ball_x += vx
+    ball_y += vy
 
-        # もしリンゴが画面の下端を超えたら
-        if apple["y"] > pyxel.height:
-            # 生存フラグをFalseにする
-            apple["alive"] = False
-        
-        # リンゴとプレイヤーの衝突判定
-        if(is_hit(player, apple)):
-            
-            # 当たった場合の処理
-            apple["alive"] = False
-            score += apple["score"]
-    
+    # --- 壁との反射 ---
+    if ball_x < 0 or ball_x > W - 3:
+        vx = -vx
+    if ball_y < 0:
+        vy = -vy
 
-    # 生きているリンゴ(alive = True)だけを集めて新しいリストを作る
-    new_apples = [] # 新しいリストを用意
-    for apple in apples:
-        if apple["alive"]: # もしリンゴが生きていたら
-            new_apples.append(apple) # 新しいリストに追加
-    
-    # 元のリストを新しいリストで上書き
-    apples = new_apples
+    # --- パドルとの当たり判定 ---    
+    if ((pad_x <= ball_x and ball_x <= pad_x + pad_w) and
+        (pad_y - 3 <= ball_y and ball_y <= pad_y)):
+        vy = -vy
 
+    # --- 下に落ちたらリセット ---
+    if ball_y > H:
+        # 初期位置にもどす
+        ball_x = 80
+        ball_y = 60
+        vx = 1
+        vy = 1
 
 
 def draw():
     pyxel.cls(0)
-    for apple in apples:
-        if apple["alive"]:
-            pyxel.rect(apple["x"], apple["y"], 10, 10, 8)
-        else:
-            apple["y"] = 10
-            apple["alive"] = True
-            pyxel.rect(apple["x"], apple["y"], 10, 10, 8)
-    
-    pyxel.rect(player["x"], player["y"], player["w"], player["h"], 5)
-    pyxel.text(200, 10, f"Score: {score}", 7)
 
+    # パドル
+    pyxel.rect(pad_x, pad_y, pad_w, pad_h, 7)
+
+    # ボール
+    pyxel.rect(ball_x, ball_y, 3, 3, 10)
+
+pyxel.init(W, H, title="PONG Sample")
 pyxel.run(update, draw)
