@@ -134,17 +134,22 @@ def update():
 
         # ボール・パドルの加速
         old_speed = ball_speed
-        ball_speed += 0.1
+        ball_speed += 0.05
         ratio = ball_speed / old_speed
         vx *= ratio
         vy *= ratio
         pad_speed = min(5.0, pad_speed + 0.15)
 
-        # --- ラリー演出の発動（10以上で豪華に） ---
+        # --- ラリー演出の発動 ---
         pad_flash = 6
+
+        # 5コンボ以上から画面を揺らす
+        if score >= 5:
+            shake_timer = min(10, 3 + (score - 5) // 3)
+
+        # 10コンボ以上で火花を豪華にする
         if score >= 10:
             spawn_particles(ball_x, pad_y, min(25, 10 + (score - 10)))
-            shake_timer = min(10, 4 + (score - 10) // 3)
         else:
             spawn_particles(ball_x, pad_y, 5)
 
