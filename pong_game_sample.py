@@ -144,7 +144,7 @@ def update():
         ratio = ball_speed / old_speed
         vx *= ratio
         vy *= ratio
-        pad_speed = min(5.0, pad_speed + 0.15)
+        pad_speed = min(4.0, pad_speed + 0.15)
 
         # --- ラリー演出の発動 ---
         pad_flash = 6
