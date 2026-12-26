@@ -12,10 +12,11 @@ pad_x = 70.0
 pad_y = 110
 pad_w = 20
 pad_h = 4
+pad_speed = 2.0  # パドルの移動速度
 
 # ボールの設定
 ball_r = 2
-ball_speed = 2.0 # 全体の速さ（60fps用）
+ball_speed = 1.5  # 全体の速さ（60fps用）
 ball_x = pad_x + pad_w / 2
 ball_y = float(pad_y - ball_r)
 vx = 0.0
@@ -48,13 +49,13 @@ def launch_ball():
 
 
 def update():
-    global pad_x, ball_x, ball_y, vx, vy, score, trail
+    global pad_x, pad_speed, ball_x, ball_y, vx, vy, score, trail, ball_speed
 
-    # --- パドルの操作 ---
+    # --- パドルの操作（pad_speedを使用） ---
     if pyxel.btn(pyxel.KEY_LEFT):
-        pad_x -= 1.8
+        pad_x -= pad_speed
     if pyxel.btn(pyxel.KEY_RIGHT):
-        pad_x += 1.8
+        pad_x += pad_speed
 
     pad_x = max(0.0, min(float(W - pad_w), pad_x))
 
@@ -99,9 +100,21 @@ def update():
         ball_y = float(pad_y - ball_r)
         score += 1
 
-    # --- 下に落ちたらパドルの上へリセット ---
+        # ボールの速度アップをvx, vyにも反映
+        old_speed = ball_speed
+        ball_speed += 0.1
+        ratio = ball_speed / old_speed
+        vx *= ratio
+        vy *= ratio
+
+        # パドルの移動速度もアップ（上限5.0）
+        pad_speed = min(5.0, pad_speed + 0.15)
+
+    # --- 下に落ちたらリセット ---
     if ball_y - ball_r > H:
         score = 0
+        ball_speed = 1.5
+        pad_speed = 2.0
         reset_ball()
 
 
@@ -130,4 +143,3 @@ def draw():
 
 pyxel.init(W, H, title="PONG Sample", fps=60)
 pyxel.run(update, draw)
-
