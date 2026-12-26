@@ -51,14 +51,20 @@ def launch_ball():
     vy = ball_speed * math.sin(angle)
 
 
-def spawn_particles(x, y, count):
+def spawn_particles(x, y, count, is_high_combo=False):
     # 打ち返した位置から火花を散らす
     for _ in range(count):
         ang = random.uniform(-math.pi, 0)  # 上方向に拡散
-        spd = random.uniform(0.8, 2.8)
+        # 10コンボ以上は飛び散るスピードと生存時間を強化
+        if is_high_combo:
+            spd = random.uniform(1.0, 3.8)
+            life = random.randint(15, 30)
+        else:
+            spd = random.uniform(0.8, 2.5)
+            life = random.randint(10, 20)
+
         pvx = math.cos(ang) * spd
         pvy = math.sin(ang) * spd
-        life = random.randint(10, 22)
         col = random.choice([7, 9, 10])  # 白・オレンジ・黄色
         particles.append([x, y, pvx, pvy, life, col])
 
@@ -134,7 +140,7 @@ def update():
 
         # ボール・パドルの加速
         old_speed = ball_speed
-        ball_speed += 0.05
+        ball_speed += 0.1
         ratio = ball_speed / old_speed
         vx *= ratio
         vy *= ratio
@@ -147,11 +153,12 @@ def update():
         if score >= 5:
             shake_timer = min(10, 3 + (score - 5) // 3)
 
-        # 10コンボ以上で火花を豪華にする
+        # 10コンボ以上で火花を大幅に増量（30個〜最大60個）
         if score >= 10:
-            spawn_particles(ball_x, pad_y, min(25, 10 + (score - 10)))
+            spark_count = min(60, 30 + (score - 10) * 3)
+            spawn_particles(ball_x, pad_y, spark_count, is_high_combo=True)
         else:
-            spawn_particles(ball_x, pad_y, 5)
+            spawn_particles(ball_x, pad_y, 5, is_high_combo=False)
 
     # --- 下に落ちたらリセット ---
     if ball_y - ball_r > H:
