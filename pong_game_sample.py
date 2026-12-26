@@ -1,5 +1,6 @@
 import pyxel
 import math
+import random
 
 score = 0
 
@@ -12,21 +13,24 @@ pad_x = 70.0
 pad_y = 110
 pad_w = 20
 pad_h = 4
-pad_speed = 2.0  # パドルの移動速度
+pad_speed = 2.0
+pad_flash = 0  # パドルが光る残りフレーム数
 
 # ボールの設定
 ball_r = 2
-ball_speed = 1.5  # 全体の速さ（60fps用）
+ball_speed = 1.5
 ball_x = pad_x + pad_w / 2
 ball_y = float(pad_y - ball_r)
 vx = 0.0
 vy = 0.0
 
-# 発射状態フラグ（Falseならパドルに乗っている状態）
+# 発射状態フラグ
 is_launched = False
 
-# 残像用の履歴リスト
-trail = []
+# 演出用リスト・変数
+trail = []      # ボールの残像
+particles = []  # ヒット時の火花 [x, y, vx, vy, life, color]
+shake_timer = 0 # 画面揺れタイマー
 
 
 def reset_ball():
@@ -42,16 +46,43 @@ def reset_ball():
 def launch_ball():
     global vx, vy, is_launched
     is_launched = True
-    # 発射角度（-60度：右上方向へ発射）
     angle = math.radians(-60)
     vx = ball_speed * math.cos(angle)
     vy = ball_speed * math.sin(angle)
 
 
-def update():
-    global pad_x, pad_speed, ball_x, ball_y, vx, vy, score, trail, ball_speed
+def spawn_particles(x, y, count):
+    # 打ち返した位置から火花を散らす
+    for _ in range(count):
+        ang = random.uniform(-math.pi, 0)  # 上方向に拡散
+        spd = random.uniform(0.8, 2.8)
+        pvx = math.cos(ang) * spd
+        pvy = math.sin(ang) * spd
+        life = random.randint(10, 22)
+        col = random.choice([7, 9, 10])  # 白・オレンジ・黄色
+        particles.append([x, y, pvx, pvy, life, col])
 
-    # --- パドルの操作（pad_speedを使用） ---
+
+def update():
+    global pad_x, pad_speed, pad_flash, ball_x, ball_y, vx, vy
+    global score, trail, ball_speed, shake_timer
+
+    # --- 演出タイマーの更新 ---
+    if shake_timer > 0:
+        shake_timer -= 1
+    if pad_flash > 0:
+        pad_flash -= 1
+
+    # パーティクル（ヒット時の火花）の移動
+    for p in particles[:]:
+        p[0] += p[2]
+        p[1] += p[3]
+        p[3] += 0.08  # わずかに重力で落ちる
+        p[4] -= 1
+        if p[4] <= 0:
+            particles.remove(p)
+
+    # --- パドルの操作 ---
     if pyxel.btn(pyxel.KEY_LEFT):
         pad_x -= pad_speed
     if pyxel.btn(pyxel.KEY_RIGHT):
@@ -67,9 +98,10 @@ def update():
             launch_ball()
         return
 
-    # --- 残像の記録（最大5フレーム分） ---
+    # --- 残像の記録（10コンボ以上で残像が長くなる） ---
+    max_trail = 5 if score < 10 else min(12, 6 + (score - 10) // 2)
     trail.append((ball_x, ball_y))
-    if len(trail) > 5:
+    while len(trail) > max_trail:
         trail.pop(0)
 
     # --- ボールの移動 ---
@@ -100,41 +132,65 @@ def update():
         ball_y = float(pad_y - ball_r)
         score += 1
 
-        # ボールの速度アップをvx, vyにも反映
+        # ボール・パドルの加速
         old_speed = ball_speed
         ball_speed += 0.1
         ratio = ball_speed / old_speed
         vx *= ratio
         vy *= ratio
-
-        # パドルの移動速度もアップ（上限5.0）
         pad_speed = min(5.0, pad_speed + 0.15)
+
+        # --- ラリー演出の発動（10以上で豪華に） ---
+        pad_flash = 6
+        if score >= 10:
+            spawn_particles(ball_x, pad_y, min(25, 10 + (score - 10)))
+            shake_timer = min(10, 4 + (score - 10) // 3)
+        else:
+            spawn_particles(ball_x, pad_y, 5)
 
     # --- 下に落ちたらリセット ---
     if ball_y - ball_r > H:
         score = 0
         ball_speed = 1.5
         pad_speed = 2.0
+        shake_timer = 0
+        particles.clear()
         reset_ball()
 
 
 def draw():
+    # 画面揺れ（カメラオフセット）の適用
+    if shake_timer > 0:
+        ox = random.randint(-2, 2)
+        oy = random.randint(-2, 2)
+        pyxel.camera(ox, oy)
+    else:
+        pyxel.camera(0, 0)
+
     pyxel.cls(0)
 
-    # スコア
-    pyxel.text(5, 5, "SCORE: " + str(score), 7)
+    # スコア表示（10回以上でコンボ表示と強調色）
+    score_col = 10 if score >= 10 else 7
+    pyxel.text(5, 5, "SCORE: " + str(score), score_col)
+    if score >= 10:
+        pyxel.text(5, 13, "COMBO x" + str(score) + "!", 9)
 
     # 発射前のガイド表示
     if not is_launched:
         pyxel.text(46, 65, "PRESS SPACE", 7)
 
-    # パドル
-    pyxel.rect(round(pad_x), pad_y, pad_w, pad_h, 7)
+    # パドル（ヒット直後は黄色く光る）
+    p_col = 10 if pad_flash > 0 else 7
+    pyxel.rect(round(pad_x), pad_y, pad_w, pad_h, p_col)
 
-    # ボールの残像（発射後のみ描画）
+    # パーティクル（火花）の描画
+    for px, py, _, _, _, pcol in particles:
+        pyxel.pset(round(px), round(py), pcol)
+
+    # ボールの残像（色は10のまま固定）
     if is_launched:
         for i, (tx, ty) in enumerate(trail):
-            r = 1 if i >= 2 else 0
+            r = 1 if i >= len(trail) // 2 else 0
             pyxel.circ(round(tx), round(ty), r, 10)
 
     # ボール本体
