@@ -1,4 +1,5 @@
 import pyxel
+import math
 
 score = 0
 
@@ -7,62 +8,101 @@ W = 160
 H = 120
 
 # プレイヤー（パドル）
-pad_x = 70
+pad_x = 70.0
 pad_y = 110
 pad_w = 20
 pad_h = 4
 
-# ボールの位置と速さ（小数で管理）
-ball_x = 50.0
-ball_y = 50.0
-vx = 1.5
-vy = 1.5
+# ボールの設定
+ball_r = 2
+ball_speed = 2.0 # 全体の速さ（60fps用）
+ball_x = pad_x + pad_w / 2
+ball_y = float(pad_y - ball_r)
+vx = 0.0
+vy = 0.0
+
+# 発射状態フラグ（Falseならパドルに乗っている状態）
+is_launched = False
+
+# 残像用の履歴リスト
+trail = []
+
+
+def reset_ball():
+    global ball_x, ball_y, vx, vy, is_launched, trail
+    is_launched = False
+    ball_x = pad_x + pad_w / 2
+    ball_y = float(pad_y - ball_r)
+    vx = 0.0
+    vy = 0.0
+    trail.clear()
+
+
+def launch_ball():
+    global vx, vy, is_launched
+    is_launched = True
+    # 発射角度（-60度：右上方向へ発射）
+    angle = math.radians(-60)
+    vx = ball_speed * math.cos(angle)
+    vy = ball_speed * math.sin(angle)
+
 
 def update():
-    global pad_x, ball_x, ball_y, vx, vy, score
+    global pad_x, ball_x, ball_y, vx, vy, score, trail
 
     # --- パドルの操作 ---
     if pyxel.btn(pyxel.KEY_LEFT):
-        pad_x -= 2
+        pad_x -= 1.8
     if pyxel.btn(pyxel.KEY_RIGHT):
-        pad_x += 2
+        pad_x += 1.8
 
-    pad_x = max(0, min(W - pad_w, pad_x))
+    pad_x = max(0.0, min(float(W - pad_w), pad_x))
+
+    # --- パドルに乗っている状態（発射前） ---
+    if not is_launched:
+        ball_x = pad_x + pad_w / 2
+        ball_y = float(pad_y - ball_r)
+        if pyxel.btnp(pyxel.KEY_SPACE):
+            launch_ball()
+        return
+
+    # --- 残像の記録（最大5フレーム分） ---
+    trail.append((ball_x, ball_y))
+    if len(trail) > 5:
+        trail.pop(0)
 
     # --- ボールの移動 ---
     ball_x += vx
     ball_y += vy
 
     # --- 壁との反射 ---
-    if ball_x <= 0:
-        ball_x = 0
+    if ball_x - ball_r <= 0:
+        ball_x = float(ball_r)
         vx = abs(vx)
 
-    if ball_x >= W - 3:
-        ball_x = W - 3
+    if ball_x + ball_r >= W:
+        ball_x = float(W - ball_r)
         vx = -abs(vx)
 
-    if ball_y <= 0:
-        ball_y = 0
+    if ball_y - ball_r <= 0:
+        ball_y = float(ball_r)
         vy = abs(vy)
 
     # --- パドルとの当たり判定 ---
     if (vy > 0 and
-        ball_x + 3 > pad_x and
-        ball_x < pad_x + pad_w and
-        ball_y + 3 >= pad_y and
-        ball_y <= pad_y + pad_h):
+        ball_x + ball_r > pad_x and
+        ball_x - ball_r < pad_x + pad_w and
+        ball_y + ball_r >= pad_y and
+        ball_y - ball_r <= pad_y + pad_h):
 
         vy = -abs(vy)
-        ball_y = pad_y - 3
+        ball_y = float(pad_y - ball_r)
         score += 1
 
-    # --- 下に落ちたらリセット ---
-    if ball_y > H:
-        ball_x = 50.0
-        ball_y = 50.0
-        vx = 1.5
-        vy = 1.5
+    # --- 下に落ちたらパドルの上へリセット ---
+    if ball_y - ball_r > H:
+        score = 0
+        reset_ball()
 
 
 def draw():
@@ -71,12 +111,23 @@ def draw():
     # スコア
     pyxel.text(5, 5, "SCORE: " + str(score), 7)
 
+    # 発射前のガイド表示
+    if not is_launched:
+        pyxel.text(46, 65, "PRESS SPACE", 7)
+
     # パドル
-    pyxel.rect(pad_x, pad_y, pad_w, pad_h, 7)
+    pyxel.rect(round(pad_x), pad_y, pad_w, pad_h, 7)
 
-    # ボール（描画時に整数に変換）
-    pyxel.rect(int(ball_x), int(ball_y), 3, 3, 10)
+    # ボールの残像（発射後のみ描画）
+    if is_launched:
+        for i, (tx, ty) in enumerate(trail):
+            r = 1 if i >= 2 else 0
+            pyxel.circ(round(tx), round(ty), r, 10)
+
+    # ボール本体
+    pyxel.circ(round(ball_x), round(ball_y), ball_r, 10)
 
 
-pyxel.init(W, H, title="PONG Sample")
+pyxel.init(W, H, title="PONG Sample", fps=60)
 pyxel.run(update, draw)
+
